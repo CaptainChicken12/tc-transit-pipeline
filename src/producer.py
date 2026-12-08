@@ -78,16 +78,22 @@ def publish_vehicles(producer, vehicles):
     producer.flush()  # Ensure all messages are sent before exiting
 
 def main():
-    feed = fetch_feed()
-    vehicles = extract_vehicles(feed)
-
-    print(f"Extracted {len(vehicles)} vehicle observations")
-
     # Configure the Kafka producer with the bootstrap server address
     producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP_SERVERS})
 
-    publish_vehicles(producer, vehicles)
-    print("Finished publishing vehicle observations")
+    try:
+        while True:
+            feed = fetch_feed()
+            vehicles = extract_vehicles(feed)
+
+            publish_vehicles(producer, vehicles)
+
+            print(f"processed {len(vehicles)} vehicle observations")
+
+            time.sleep(10)
+   
+    except KeyboardInterrupt:
+        print("Stopping producer")
 
 
 if __name__ == "__main__":
