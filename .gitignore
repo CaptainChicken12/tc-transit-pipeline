@@ -221,3 +221,6 @@ __marimo__/
 
 # personal
 notes.md
+
+*.parquet
+data/

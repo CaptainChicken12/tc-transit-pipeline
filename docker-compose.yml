@@ -1,9 +1,11 @@
 # This docker-compose file is used to set up a Kafka broker for practice purposes. 
-# It uses the official Apache Kafka image and configures it with necessary environment variables to run as a single-node Kafka cluster.
+# It uses the official Apache Kafka image and configures it with necessary 
+# environment variables to run as a single-node Kafka cluster.
+
 services:
   kafka:
     image: apache/kafka:4.1.1
-    container_name: transit-kafka-practice
+    container_name: transit-kafka
     ports:
       - "9092:9092"
     environment:
@@ -18,3 +20,9 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+volumes:
+  kafka-data:
