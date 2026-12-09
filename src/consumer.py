@@ -1,9 +1,11 @@
 import json
 import time
+import boto3
 
 from pathlib import Path
 from datetime import datetime, timezone
 from uuid import uuid4
+from collections import defaultdict
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -18,6 +20,10 @@ BATCH_SIZE = 1000
 FLUSH_INTERVAL = 15
 
 OUTPUT_DIR = Path("data/raw/vehicle_positions")
+
+S3_BUCKET = "tc-transit-pipeline-071912547054-us-east-2-an"
+AWS_REGION = "us-east-2"
+AWS_PROFILE = "transit-pipeline"
 
 VEHICLE_SCHEMA = pa.schema([
     ("vehicle_id", pa.string()),
@@ -40,17 +46,51 @@ def write_parquet(batch):
     # create the arrow table from the current batch using the predefined schema.
     table = pa.Table.from_pylist(batch, schema=VEHICLE_SCHEMA)
 
-    # create the parquet file from the arrow file
+    # create the parquet file from the arrow table
     pq.write_table(table, filename, compression="snappy")
 
     print(f"Saved {len(batch)} observations to {filename}")
 
-def flush_batch(consumer, batch):
+    return filename
+
+def upload_to_s3(s3, file_path, ingestion_date):
+    # the object key is where the parquet file will be placed in the S3 bucket
+    object_key = (
+        f"raw/vehicle_positions/"
+        f"ingestion_date={ingestion_date}/"
+        f"{file_path.name}"
+    )
+    
+    # str(file_path): where the file to send currently exists
+    s3.upload_file(
+        str(file_path),
+        S3_BUCKET,
+        object_key
+    )
+
+    print(f"Uploaded to s3://{S3_BUCKET}/{object_key}")
+
+
+def flush_batch(consumer, s3, batch):
     if not batch:
         return
 
-    # Force write the batch if it didn't hit max batch size before the time interval.
-    write_parquet(batch)
+    # creates an empty list when a new dict key is encoutered
+    partitions = defaultdict(list)
+
+    # Separates observations into same day batches
+    for vehicle in batch:
+        ingestion_date = datetime.fromtimestamp(
+            vehicle["ingestion_timestamp"],
+            tz=timezone.utc
+        ).strftime("%Y-%m-%d")
+
+        partitions[ingestion_date].append(vehicle)
+
+    for ingestion_date, observations in partitions.items():
+        file_path = write_parquet(observations)
+
+        upload_to_s3(s3, file_path, ingestion_date)
 
     consumer.commit(asynchronous=False)
 
@@ -58,6 +98,15 @@ def flush_batch(consumer, batch):
 
 
 def main():
+
+    # A session maintains configuration information, 
+    # including which credentials to use.
+    session = boto3.Session(profile_name=AWS_PROFILE)
+
+    s3 = session.client(
+        "s3",
+        region_name=AWS_REGION
+    )
 
     conf = {
         "bootstrap.servers": "localhost:9092",
@@ -96,12 +145,12 @@ def main():
 
             if batch and (
                 len(batch) >= BATCH_SIZE or time.monotonic() - last_flush >= FLUSH_INTERVAL):
-                flush_batch(consumer, batch)
+                flush_batch(consumer, s3, batch)
                 last_flush = time.monotonic()
 
     except KeyboardInterrupt:
         print("Stopping consumer")
-        flush_batch(consumer, batch)
+        flush_batch(consumer, s3, batch)
 
     finally:
         consumer.close()
