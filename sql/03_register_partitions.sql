@@ -1,0 +1,1 @@
+MSCK REPAIR TABLE transit_raw.vehicle_positions;
