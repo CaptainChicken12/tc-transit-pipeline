@@ -46,7 +46,8 @@ def write_parquet(batch):
     # create the arrow table from the current batch using the predefined schema.
     table = pa.Table.from_pylist(batch, schema=VEHICLE_SCHEMA)
 
-    # create the parquet file from the arrow table
+    # create the parquet file from the arrow table.
+    # we need to create the Arrow table first because it turn python dicts into columnar storage.
     pq.write_table(table, filename, compression="snappy")
 
     print(f"Saved {len(batch)} observations to {filename}")
