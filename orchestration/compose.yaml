@@ -13,6 +13,13 @@ services:
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
 
+      # We don't actually write our AWS credentials, Docker
+      # Compose retrieves them from our terminal's environment
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:
+      AWS_DEFAULT_REGION: us-east-2
+
     volumes:
       - airflow-data:/opt/airflow
       - ./dags:/opt/airflow/dags:ro

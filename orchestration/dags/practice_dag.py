@@ -2,6 +2,8 @@ import pendulum
 
 from airflow.sdk import dag, task
 
+from datetime import timedelta
+
 
 @dag(
     dag_id="practice_dag",
@@ -21,7 +23,10 @@ def practice_pipeline():
 
         return observations
 
-    @task
+    @task(
+        retries=2,
+        retry_delay=timedelta(seconds=10)
+    )
     def transform(observations):
         cleaned = [value * 2 for value in observations]
 
